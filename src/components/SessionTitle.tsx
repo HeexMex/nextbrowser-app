@@ -30,7 +30,7 @@ function EditableTitle({ id, name }: { id: string; name: string }) {
     useStore.getState().renameSession(id, draft);
     finish();
   }}>
-    <input aria-label={translate("Session name")} autoFocus onFocus={event => event.target.select()}
+    <input className="shared-text-field" aria-label={translate("Session name")} autoFocus onFocus={event => event.target.select()}
       maxLength={entityNameLimits.session} value={draft} onChange={event => setDraft(event.target.value)}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(); } }} />
     <IconButton label={translate("Save session name")} type="submit" size="small" appearance="plain" disabled={!draft.trim()}><Icon name="checkmark" size={13} /></IconButton>

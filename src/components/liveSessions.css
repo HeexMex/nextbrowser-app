@@ -179,3 +179,12 @@
   .account-profile-summary { gap: 10px; }
   .personal-profile-label { display:grid; gap:1px; }
 }
+
+.live-session-open, .live-session-row { transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease; }
+.live-session-open:hover { background: var(--surface-2); }
+.live-session-open[data-selected] { box-shadow: inset 0 0 0 2px var(--accent); }
+.live-session-open:active, .live-session-row:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) {
+  .live-session-open, .live-session-row { transition: none; }
+  .live-session-open:active, .live-session-row:active { transform: none; }
+}
