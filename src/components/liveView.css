@@ -120,3 +120,14 @@
    window lies below it; see src/lib/liveWindowHole.ts. */
 :root[data-live-hole] body { background: transparent; }
 :root[data-live-hole] .desktop-shell { clip-path: var(--live-hole, none); }
+
+.session-name-form input.shared-text-field { background: var(--glass-inverse-control); color: var(--glass-inverse-text); border-radius: 8px; }
+.session-name-form input.shared-text-field:focus-visible { outline: 2px solid var(--glass-inverse-text); outline-offset: -2px; }
+.session-name-form .shared-icon-button { color: var(--glass-inverse-text); }
+.session-name-form .shared-icon-button:hover:not(:disabled) { color: var(--glass-inverse-text); background: var(--glass-inverse-control-hover); }
+.live-workspace-tabs button, .live-workspace-pill > .shared-icon-button { transition: background-color 150ms ease, transform 120ms ease, color 150ms ease; }
+.live-workspace-tabs button:active, .live-workspace-pill > .shared-icon-button:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .live-workspace-tabs button, .live-workspace-pill > .shared-icon-button { transition: none; }
+  .live-workspace-tabs button:active, .live-workspace-pill > .shared-icon-button:active { transform: none; }
+}

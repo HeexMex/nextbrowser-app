@@ -79,3 +79,6 @@
 @media (max-width: 600px) { .start-shell { padding: 22px; } .start-hero { margin-top: 42px; } .start-section-head { align-items: flex-start; gap: 12px; } .start-profile { max-width: 48%; } .start-profile span:nth-child(2) { max-width: 130px; } .start-composer-footer { padding-inline: 5px; } }
 @media (max-height: 800px) and (min-width: 601px) { .start-shell { padding-block: 20px; } .start-hero { margin-block: 28px 22px; } .start-hero h1 { font-size: 34px; } .start-subtitle { margin-bottom: 18px; } .start-query { padding-block: 12px; } .start-shortcuts, .start-resume { margin-top: 22px; } .start-section-head { margin-bottom: 10px; } .start-pin a, .start-add-pin { padding-block: 8px; } }
 @media (prefers-reduced-motion: reduce) { .start-page * { scroll-behavior: auto; } }
+
+.start-query input { border-radius: 12px; }
+.start-query input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
