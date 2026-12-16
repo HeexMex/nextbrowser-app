@@ -203,3 +203,7 @@
   .chat-composer-dock .composer { background: var(--glass-inverse-solid); backdrop-filter: none; }
   .chat-project-switcher { background: var(--tooltip-solid-bg); backdrop-filter: none; }
 }
+
+.chat-composer-dock .script-menu { width: min(220px, var(--script-menu-width, calc(100vw - 32px))); color: var(--glass-inverse-text); }
+.chat-composer-dock .script-menu-empty { margin: 0; padding: 9px 8px; color: var(--glass-inverse-muted); font-size: 12px; }
+.chat-composer-dock .script-menu button { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }

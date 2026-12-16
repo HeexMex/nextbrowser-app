@@ -66,3 +66,11 @@
   .skin-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .composer-skin-dialog .shared-dialog-body { padding-inline: 12px; }
 }
+
+/* The selected chat skin also owns the history surface. */
+.chat-layout[data-skin]:not([data-skin="classic"]) .chat { background: var(--skin-base); }
+.chat-layout[data-skin]:not([data-skin="classic"]) .messages {
+  --text: var(--skin-ink);
+  --muted: color-mix(in srgb, var(--skin-ink) 70%, var(--skin-base));
+  color: var(--skin-ink);
+}

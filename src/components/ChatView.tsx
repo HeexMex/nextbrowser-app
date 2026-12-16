@@ -17,7 +17,7 @@ import { AGENTS, BUILTIN_AGENT_ID, agentById, agentInvocation, isBuiltinAgent, t
 import { AgentModelPicker } from "./AgentModelPicker";
 import { ComposerPermissionMode } from "./StockMcpPermissions";
 import { AgentPermissionCard, type AgentPermissionRequest } from "./AgentPermissionCard";
-import { ComposerSkinPicker, ComposerSurface, useComposerSkin } from "./composer-skins/ComposerSkins";
+import { ComposerSkinPicker, ComposerSurface, skinStyle, useComposerSkin } from "./composer-skins/ComposerSkins";
 import { PanelWidgets } from "./PanelWidgets";
 import { FaqChatAnswers, FaqSuggestions, FaqSuggestionsToggle, useFaqThread } from "../features/help";
 import { Grid2X2, Check as GridCheck } from "lucide-react";
@@ -787,8 +787,8 @@ export function ChatView({ headerAccessory, permission, conversationId, drafts, 
                                 </>
                               )}
                               {officialScripts.length === 0 && customScripts.length === 0 && (
-                                <Tooltip content={translate("Create a custom script")}><button onClick={openScriptCreator}>
-                                  <Icon name="plus" size={13} /> {translate("Create script")}</button></Tooltip>
+                                <><p className="script-menu-empty">{translate("No scripts yet")}</p><Tooltip content={translate("Create a custom script")}><button onClick={openScriptCreator}>
+                                  <Icon name="plus" size={13} /> {translate("Create script")}</button></Tooltip></>
                               )}
                               {(officialScripts.length > 0 || customScripts.length > 0) && (
                                 <Tooltip content={translate("Create a new custom script")}><button onClick={openScriptCreator}>
