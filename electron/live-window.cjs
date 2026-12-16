@@ -300,12 +300,11 @@ function createLiveWindowManager({ helperPath, sessionPID, browserExecutable, on
       if (boundsPending.has(window)) return;
       boundsPending.add(window);
       void serialize(window, async () => {
-        while (boundsDirty.delete(window)) {
-          const session = windows.get(window);
-          if (!session?.attached || closing.has(window)) break;
-          if (platform === "darwin") session.layout = layoutFor(window, session.raw);
-          await session.helper.send({ operation: "layout", layout: session.layout });
-        }
+        boundsDirty.delete(window);
+        const session = windows.get(window);
+        if (!session?.attached || closing.has(window)) return;
+        if (platform === "darwin") session.layout = layoutFor(window, session.raw);
+        await session.helper.send({ operation: "layout", layout: session.layout });
       }).catch(error => console.warn("[live-window]", error.message)).finally(() => {
         boundsPending.delete(window);
         if (boundsDirty.has(window)) this.syncBounds(window);

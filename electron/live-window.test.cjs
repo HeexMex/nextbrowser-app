@@ -107,6 +107,14 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
     await new Promise(resolve => setTimeout(resolve, 300));
     const layouts = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse).filter(request => request.operation === "layout");
     assert.equal(layouts.at(-1).layout.host.x, 60);
+    // Continuous move events must not monopolize the serialized helper queue.
+    const moves = setInterval(() => { x += 1; manager.syncBounds(window); }, 10);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      const status = manager.handle(window, { operation: "status", id: session.id });
+      const result = await Promise.race([status, new Promise(resolve => setTimeout(() => resolve("timeout"), 500))]);
+      assert.notEqual(result, "timeout", "status must run while resize events continue");
+    } finally { clearInterval(moves); }
   } finally {
     await manager.close(window);
     rmSync(dir, { recursive: true, force: true });
