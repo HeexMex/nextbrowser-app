@@ -279,6 +279,8 @@ try {
   assert.equal(await menu.getByRole('menuitem').count(),await menu.locator('[role=menuitem] svg').count());
   await page.keyboard.press('Escape');
   await menu.waitFor({state:'hidden'});
+  // React Aria restores focus after the closing popover is removed.
+  await page.waitForFunction(button => document.activeElement === button, await actions.elementHandle(), { timeout: 3000 });
   assert.ok(await actions.evaluate(button => document.activeElement === button));
   assert.match(await page.locator('.personal-profiles [role=status]').innerText(),/Imported: Bookmarks/);
   await list.getByText('Imported',{exact:true}).first().waitFor();

@@ -11,7 +11,7 @@ let theme = 'dark';
 const server = serverModule.createStartPageServer({ distDir: path.resolve('dist'), storageDir: temporary, requestDesktop: async (_, action) => {
   calls.push(action);
   if (action.type === 'draft' || action.type === 'resume') return { opened: true };
-  return { profile: 'Research profile', workspace: 'Product research', runtime: 'ClawBrowser', theme, agent: 'Codex', connection: 'Personal proxy', country: 'US', ip: '203.0.113.2', verified: true, status: 'running',
+  return { profile: 'Research profile', workspace: 'Product research', runtime: 'ClawBrowser', theme, language: 'en', agent: 'Codex', connection: 'Personal proxy', country: 'US', ip: '203.0.113.2', verified: true, status: 'running',
     sessions: [{ id: 'test-research', title: 'Compare product options', updatedAt: 1794800000000, preview: 'Compare the available options and collect a shortlist with sources.', messages: 12 }] };
 } });
 let browser;
