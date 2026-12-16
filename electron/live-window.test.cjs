@@ -69,3 +69,46 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", li
   assert.equal((await call("recover")).visible, true);
   await manager.close(window);
 });
+
+test("macOS sends the final host bounds when moves arrive during helper IPC", async () => {
+  const { mkdtempSync, writeFileSync, readFileSync, rmSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const path = require("node:path");
+  const { createLiveWindowManager } = require("./live-window.cjs");
+  const dir = mkdtempSync(path.join(tmpdir(), "live-window-test-"));
+  const helper = path.join(dir, "helper");
+  const log = path.join(dir, "requests");
+  writeFileSync(helper, `#!/usr/bin/env node
+const fs = require('node:fs');
+require('node:readline').createInterface({input: process.stdin}).on('line', line => {
+  const request = JSON.parse(line);
+  fs.appendFileSync(${JSON.stringify(log)}, line + '\\n');
+  setTimeout(() => console.log(JSON.stringify({available: true, attached: true})), request.operation === 'layout' ? 100 : 0);
+});
+`, { mode: 0o755 });
+  let x = 0;
+  const window = {
+    webContents: { getZoomFactor: () => 1, send() {} },
+    getBounds: () => ({ x, y: 0, width: 900, height: 700 }),
+    getContentBounds: () => ({ x, y: 0, width: 900, height: 700 }),
+    getMediaSourceId: () => "window:42:0",
+    isMinimized: () => false, isVisible: () => true, isDestroyed: () => false,
+    isFullScreen: () => false, setFullScreenable() {}, setHasShadow() {}, setIgnoreMouseEvents() {},
+  };
+  const manager = createLiveWindowManager({ helperPath: helper, sessionPID: async () => 123, browserExecutable: async () => "/browser", platform: "darwin" });
+  try {
+    const session = await manager.handle(window, { operation: "start", runtime: "clawbrowser", layout: { bounds: { x: 10, y: 20, width: 500, height: 400 } } });
+    assert.ok(session?.attached);
+    x = 10;
+    manager.syncBounds(window);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    x = 25; manager.syncBounds(window);
+    x = 60; manager.syncBounds(window);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const layouts = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse).filter(request => request.operation === "layout");
+    assert.equal(layouts.at(-1).layout.host.x, 60);
+  } finally {
+    await manager.close(window);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
