@@ -683,7 +683,7 @@ export function ChatView({ headerAccessory, showSessionNavigation, permission }:
                                 </>
                               )}
                               {officialScripts.length === 0 && customScripts.length === 0 && (
-                                <><p className="script-menu-empty">{translate("No scripts yet")}</p><Tooltip content={translate("Create a custom script")}><button onClick={openScriptCreator}>
+                                <><p className="script-menu-empty">{translate("No custom scripts yet. Create one bound to a domain and run it from chat.")}</p><Tooltip content={translate("Create a custom script")}><button onClick={openScriptCreator}>
                                   <Icon name="plus" size={13} /> {translate("Create script")}</button></Tooltip></>
                               )}
                               {(officialScripts.length > 0 || customScripts.length > 0) && (
