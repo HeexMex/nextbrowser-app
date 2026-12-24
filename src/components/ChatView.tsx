@@ -17,7 +17,7 @@ import { AGENTS, BUILTIN_AGENT_ID, agentById, agentInvocation, isBuiltinAgent, t
 import { AgentModelPicker } from "./AgentModelPicker";
 import { ComposerPermissionMode } from "./StockMcpPermissions";
 import { AgentPermissionCard, type AgentPermissionRequest } from "./AgentPermissionCard";
-import { ComposerSkinPicker, ComposerSurface, skinStyle, useComposerSkin } from "./composer-skins/ComposerSkins";
+import { ComposerSkinPicker, ComposerSurface, useComposerSkin } from "./composer-skins/ComposerSkins";
 import { PanelWidgets } from "./PanelWidgets";
 import { FaqChatAnswers, FaqSuggestions, FaqSuggestionsToggle, useFaqThread } from "../features/help";
 import { Grid2X2, Check as GridCheck } from "lucide-react";
