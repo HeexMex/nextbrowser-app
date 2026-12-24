@@ -189,6 +189,12 @@ try {
   await liveGrid.getByRole('button', { name: 'Open live-preview' }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__liveFixture.launched), [], 'opening Live does not start a profile');
   const profileCard = liveGrid.getByRole('button', { name: 'Open live-preview', exact: true });
+  const transitionDuration = element => element.evaluate(node => getComputedStyle(node).transitionDuration);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  assert.ok(parseFloat(await transitionDuration(profileCard)) >= 0.1, "profile selector animates normally");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.ok(parseFloat(await transitionDuration(profileCard)) <= 0.001, "profile selector honors reduced motion");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await profileCard.click({ button: 'right' });
   const profileActions = page.getByRole('dialog', { name: 'Profile actions for live-preview', exact: true });
   await profileActions.getByRole('button', { name: /Use in chat/ }).waitFor();
@@ -242,6 +248,11 @@ try {
   assert.equal(await rename.getAttribute("aria-label"), "Rename session: " + initialName);
   assert.equal(await livePill.count(), 2);
   const items = [rootTab.locator('..'), sideTabs.getByRole('tab', { name: 'Projects' }), rootTab.locator('xpath=ancestor::header').locator('.live-new-session')];
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  assert.ok(parseFloat(await transitionDuration(items[0])) >= 0.1, "Live View selector animates normally");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.ok(parseFloat(await transitionDuration(items[0])) <= 0.001, "Live View selector honors reduced motion");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const boxes = await Promise.all(items.map(item => item.boundingBox()));
   for (let i = 1; i < boxes.length; i++) {
     assert.ok(Math.abs(boxes[i].x - boxes[i - 1].x - boxes[i - 1].width - 4) < 1, 'all four items have the same gap');
