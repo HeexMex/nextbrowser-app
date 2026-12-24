@@ -4360,7 +4360,7 @@ export const useStore = create<State>((set, get) => {
       const privateCloudSkills: SkillEntry[] = [];
       const skillCategories: SkillCategory[] = catalog.categories.map((category) => ({
           id: category.id, title: category.title, icon: category.icon,
-          blurb: `Published ${category.title.toLowerCase()} available from the backend.`,
+          blurb: "Published items available from the backend.",
           entries: category.skills
             .filter((ref) => ref.slug && ref.title && ref.selector && (ref.kind === "domain" || ref.kind === "captcha"))
             .map((ref): SkillEntry => ({

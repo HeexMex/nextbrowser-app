@@ -606,7 +606,7 @@ function SettingsModal({
                   <div className="settings-group">
                     <div className="settings-row">
                       <span className="small">{translate("Send error reports")}</span>
-                      <Tooltip content={errorReporting.available ? ERROR_REPORTING_HINT : translate("Development builds do not send error reports.")}><label className="toggle">
+                      <Tooltip content={errorReporting.available ? translate(ERROR_REPORTING_HINT) : translate("Development builds do not send error reports.")}><label className="toggle">
                         <input
                           type="checkbox"
                           aria-label={translate("Send error reports")}
@@ -617,7 +617,7 @@ function SettingsModal({
                       </label></Tooltip>
                     </div>
                     <p className="muted small settings-group-note">
-                      {ERROR_REPORTING_HINT}
+                      {translate(ERROR_REPORTING_HINT)}
                       {!errorReporting.available && translate(" Development builds do not send error reports.")}
                     </p>
                   </div>
