@@ -62,7 +62,7 @@ let browser;
 try {
   await server.listen();
   browser = await chromium.launch({ executablePath, headless: true });
-  const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: "reduce" });
+  const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: "reduce", locale: "en-US" });
   await page.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

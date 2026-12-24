@@ -13,6 +13,9 @@
 .shared-select .shared-select-flyout .shared-command-list { min-height: 0; margin: 0; padding: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
 .shared-select .shared-select-flyout .shared-select-search { flex: none; margin: 0 0 4px; }
 .shared-select .shared-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.shared-select .shared-select-trigger--field { min-height: 34px; padding: 7px 10px; border: 0; border-radius: 9px; background: var(--surface-3); color: var(--text); font: inherit; text-align: left; }
+.shared-select .shared-select-trigger--field:hover:not(:disabled) { background: var(--surface-5); }
+.shared-select .shared-select-trigger--field:focus-visible { outline-color: var(--accent); }
 .shared-select-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shared-select-trigger > svg { flex: none; opacity: .75; transition: transform .15s; }
 .shared-select-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
