@@ -62,7 +62,7 @@ let browser;
 try {
   await server.listen();
   browser = await chromium.launch({ executablePath, headless: true });
-  const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: "reduce" });
+  const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: "reduce", locale: "en-US" });
   await page.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -88,6 +88,37 @@ try {
     await page.goto(`${url}?theme=${theme}`);
     await textarea.waitFor().catch(async error => { console.error(errors); console.error((await page.locator("body").innerText()).slice(-3000)); throw error; });
     await page.evaluate(() => document.fonts.ready);
+    // Footer text sits directly on the selected history surface, not on the
+    // desktop theme background. Check both kinds of message in each skin.
+    for (const skin of ["Blueprint", "Risograph", "smeta", "#777777"]) {
+      await page.getByRole("button", { name: "Customize composer appearance" }).click();
+      const picker = page.getByRole("dialog", { name: "Composer appearance" });
+      if (skin.startsWith("#")) {
+        await picker.getByLabel("Custom composer color").fill(skin);
+        await picker.getByRole("button", { name: `Use custom color ${skin}` }).click();
+      } else await picker.getByRole("button", { name: skin, exact: true }).click();
+      await picker.getByRole("button", { name: "Apply skin" }).click();
+      assert.equal(await page.locator(".chat-layout").getAttribute("data-skin"), skin.startsWith("#") ? "custom" : skin.toLowerCase());
+      const ratios = await page.evaluate(() => {
+        const rgb = value => {
+          const srgb = value.match(/^color\(srgb ([^)]+)\)$/);
+          if (srgb) return srgb[1].split(/\s+/).slice(0, 3).map(v => Number(v) * 255);
+          return value.match(/[\d.]+/g).slice(0, 3).map(Number);
+        };
+        const luminance = value => rgb(value).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+          .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+        const background = luminance(getComputedStyle(document.querySelector(".chat")).backgroundColor);
+        return [".msg-user-meta", ".msg-assistant-meta"].map(selector => {
+          const foreground = luminance(getComputedStyle(document.querySelector(selector)).color);
+          return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+        });
+      });
+      assert.ok(ratios.every(ratio => ratio >= 4.5), `${theme} ${skin} history metadata contrast: ${ratios}`);
+    }
+    await page.getByRole("button", { name: "Customize composer appearance" }).click();
+    const picker = page.getByRole("dialog", { name: "Composer appearance" });
+    await picker.getByRole("button", { name: "Classic", exact: true }).click();
+    await picker.getByRole("button", { name: "Apply skin" }).click();
     assert.equal(await page.getByRole('group', { name: 'Project chat mode' }).count(), 0);
     assert.equal(await page.getByText(/Separate chat context/).count(), 0);
     const projectTitle = page.locator('.chat-project-title');

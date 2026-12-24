@@ -72,5 +72,10 @@
 .chat-layout[data-skin]:not([data-skin="classic"]) .messages {
   --text: var(--skin-ink);
   --muted: color-mix(in srgb, var(--skin-ink) 70%, var(--skin-base));
+  --chat-toolbar-text: var(--text);
+  --chat-toolbar-muted: var(--muted);
   color: var(--skin-ink);
 }
+
+/* Custom colors can sit near the WCAG contrast threshold. */
+.chat-layout[data-skin][data-skin="custom"] .messages { --muted: var(--skin-ink); }
