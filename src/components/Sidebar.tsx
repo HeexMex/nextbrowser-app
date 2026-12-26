@@ -58,6 +58,7 @@ import {
 import {
   multiloginConnected,
   multiloginCreateCountry,
+  multiloginDefaultOSType,
   multiloginProfileSelection,
   multiloginSubmitError,
   multiloginSubmitLabel,
@@ -182,7 +183,7 @@ export function Sidebar({ onOpenSettings, settingsAttention, onOpenFaq, onFeedba
   const [multiloginKind, setMultiloginKind] = useState<MultiloginProfileKind>("browser");
   const [multiloginQuery, setMultiloginQuery] = useState("");
   const [multiloginDraft, setMultiloginDraft] = useState<MultiloginProfileSelection>();
-  const [multiloginOS, setMultiloginOS] = useState<MultiloginOSType>("windows");
+  const [multiloginOS, setMultiloginOS] = useState<MultiloginOSType>(multiloginDefaultOSType(navigator.platform));
   const [workspaceMultilogin, setWorkspaceMultilogin] = useState<MultiloginProfileSelection>();
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileCreationStage, setProfileCreationStage] = useState<string>();
@@ -1615,17 +1616,16 @@ export function Sidebar({ onOpenSettings, settingsAttention, onOpenFaq, onFeedba
                               />
                             ) : <small className="muted">{translate("No personal proxies yet. Create one to use it here.")}</small>}
                           </div>
-                        ) : (
-                          <div className="modal-field profile-multilogin-country">
-                            <span>{translate("Proxy country")}</span>
-                            <ProfileCountrySelect
-                              countries={proxyCountries}
-                              value={profileCountry}
-                              disabled={profileSaving}
-                              onChange={setProfileCountry}
-                            />
-                          </div>
-                        )}
+                        ) : null}
+                        <div className="modal-field profile-multilogin-country">
+                          <span>{translate("Proxy country")}</span>
+                          <ProfileCountrySelect
+                            countries={proxyCountries}
+                            value={profileCountry}
+                            disabled={profileSaving}
+                            onChange={setProfileCountry}
+                          />
+                        </div>
                         {multiloginKind === "browser" ? (
                           <div className="modal-field profile-multilogin-os">
                             <span>{translate("Fingerprint OS")}</span>

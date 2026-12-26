@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   multiloginConnected,
   multiloginCreateCountry,
+  multiloginDefaultOSType,
   multiloginProfileSelection,
   multiloginSubmitError,
   multiloginSubmitLabel,
@@ -17,11 +18,26 @@ describe("multiloginConnected", () => {
 });
 
 describe("multiloginCreateCountry", () => {
-  it("passes a normalized country only for a managed proxy", () => {
+  it("passes a normalized country for managed and personal proxies", () => {
     expect(multiloginCreateCountry("managed", "us")).toBe("US");
     expect(multiloginCreateCountry("managed", "USA")).toBe("");
     expect(multiloginCreateCountry("direct", "US")).toBe("");
-    expect(multiloginCreateCountry("personal", "US")).toBe("");
+    // The personal proxy exit country is required: Multilogin derives the
+    // fingerprint's timezone and language from it.
+    expect(multiloginCreateCountry("personal", "de")).toBe("DE");
+    expect(multiloginCreateCountry("personal", "")).toBe("");
+  });
+});
+
+describe("multiloginDefaultOSType", () => {
+  it("matches the fingerprint OS to the real platform when supported", () => {
+    expect(multiloginDefaultOSType("MacIntel")).toBe("macos");
+    expect(multiloginDefaultOSType("Darwin")).toBe("macos");
+    expect(multiloginDefaultOSType("Win32")).toBe("windows");
+    expect(multiloginDefaultOSType("Linux x86_64")).toBe("linux");
+    expect(multiloginDefaultOSType("X11")).toBe("linux");
+    expect(multiloginDefaultOSType("")).toBe("windows");
+    expect(multiloginDefaultOSType("SunOS")).toBe("windows");
   });
 });
 
@@ -47,9 +63,11 @@ describe("multiloginSubmitError", () => {
     expect(multiloginSubmitError("new", "direct", "")).toBeUndefined();
   });
 
-  it("requires a personal proxy instead of a country for a browser profile with the user's proxy", () => {
+  it("requires a personal proxy and its exit country for a browser profile with the user's proxy", () => {
     expect(multiloginSubmitError("new", "personal", "", undefined, "browser")).toBe("Choose a personal proxy.");
-    expect(multiloginSubmitError("new", "personal", "", undefined, "browser", "proxy-1")).toBeUndefined();
+    expect(multiloginSubmitError("new", "personal", "", undefined, "browser", "proxy-1"))
+      .toBe("Choose the proxy exit country.");
+    expect(multiloginSubmitError("new", "personal", "US", undefined, "browser", "proxy-1")).toBeUndefined();
     // Cloud phones always use the Multilogin proxy.
     expect(multiloginSubmitError("new", "personal", "", undefined, "mobile", "proxy-1")).toBe("Choose a valid proxy country.");
   });

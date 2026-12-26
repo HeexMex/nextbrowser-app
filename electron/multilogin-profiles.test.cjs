@@ -80,6 +80,7 @@ test("creates a Multilogin profile with a personal proxy without putting the pas
     "--runtime", "multilogin", "--multilogin-folder-id", "folder-1",
     "profiles", "create", "Shop",
     "--manual-proxy", "--proxy-scheme", "socks5", "--proxy-host", "proxy.example", "--proxy-port", "1080", "--proxy-username", "alice",
+    "--country", "US",
     "--os-type", "linux", "--format", "json",
   ]);
   assert.deepEqual(command.env, { NBC_PROXY_PASSWORD: "secret" });
@@ -91,4 +92,23 @@ test("keeps the Multilogin country proxy when no personal proxy is chosen", () =
   assert.deepEqual(multiloginProfileCreateArgs({ name: "Shop", country: "ge", osType: "windows" }).args, [
     "--runtime", "multilogin", "profiles", "create", "Shop", "--country", "GE", "--os-type", "windows", "--format", "json",
   ]);
+});
+
+test("passes the expected exit country with the manual proxy so the fingerprint matches the proxy IP", () => {
+  const { multiloginProfileCreateArgs } = require("./multilogin-profiles.cjs");
+  const args = multiloginProfileCreateArgs({
+    name: "Shop", country: "de",
+    proxy: { scheme: "http", host: "proxy.example", port: 8080 },
+  }).args;
+  assert.ok(args.includes("--manual-proxy"));
+  const countryIndex = args.indexOf("--country");
+  assert.notStrictEqual(countryIndex, -1);
+  assert.equal(args[countryIndex + 1], "DE");
+  // No country guess is sent when the exit is unknown; Multilogin then keeps
+  // its own default instead of a conflicting one.
+  const withoutCountry = multiloginProfileCreateArgs({
+    name: "Shop", country: "",
+    proxy: { scheme: "http", host: "proxy.example", port: 8080 },
+  }).args;
+  assert.ok(!withoutCountry.includes("--country"));
 });

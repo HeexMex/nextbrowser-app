@@ -130,6 +130,12 @@ const MULTILOGIN_OS_TYPES = ["windows", "macos", "linux"];
 function multiloginProfileCreateArgs({ name, country, osType, folderId, proxy } = {}) {
   const normalizedCountry = String(country || "").trim().toUpperCase();
   const normalizedOS = String(osType || "").trim().toLowerCase();
+  // `--country` is the expected exit of the connection: Multilogin's own proxy
+  // country when it manages the proxy, or the user's personal proxy exit when a
+  // manual proxy is attached. Multilogin derives the fingerprint's timezone and
+  // language from it, so omitting it for a personal proxy leaves the profile
+  // inconsistent with its IP and triggers captcha walls on sites like Pixelscan.
+  const countryArgs = /^[A-Z]{2}$/.test(normalizedCountry) ? ["--country", normalizedCountry] : [];
   const connection = proxy
     ? [
       "--manual-proxy",
@@ -138,13 +144,14 @@ function multiloginProfileCreateArgs({ name, country, osType, folderId, proxy } 
       "--proxy-port", String(proxy.port),
       ...(proxy.username ? ["--proxy-username", proxy.username] : []),
     ]
-    : /^[A-Z]{2}$/.test(normalizedCountry) ? ["--country", normalizedCountry] : [];
+    : [];
   return {
     args: [
       "--runtime", "multilogin",
       ...(folderId ? ["--multilogin-folder-id", folderId] : []),
       "profiles", "create", name,
       ...connection,
+      ...countryArgs,
       ...(MULTILOGIN_OS_TYPES.includes(normalizedOS) ? ["--os-type", normalizedOS] : []),
       "--format", "json",
     ],
