@@ -1006,6 +1006,28 @@ async function plainRunDir() {
   await fs.mkdir(dir, { recursive: true });
   return dir;
 }
+// The captcha-service backend that fronts free captcha work: whisper audio
+// transcription and provider offloads. Independently configurable, same
+// pattern as the runtime API base URL.
+function captchaServiceBaseURL(env = process.env) {
+  return String(env.NBC_CAPTCHA_SERVICE || "https://core.nextbrowser.com").replace(/\/$/, "");
+}
+
+// The app's own API key from the isolated runtime config. Used to
+// authenticate the built-in captcha-service backend so free captcha
+// strategies (checkbox click, whisper audio) need no provider keys.
+let cachedNextbrowserAPIKey;
+function nextbrowserAPIKey() {
+  if (cachedNextbrowserAPIKey !== undefined) return cachedNextbrowserAPIKey;
+  try {
+    const configFile = path.join(nextbrowserRuntimeRoot(), "config", "config.json");
+    cachedNextbrowserAPIKey = String(JSON.parse(fsSync.readFileSync(configFile, "utf8"))?.api_key || "").trim();
+  } catch {
+    cachedNextbrowserAPIKey = "";
+  }
+  return cachedNextbrowserAPIKey;
+}
+
 function childEnv(extra = {}) {
   const runtimeRoot = nextbrowserRuntimeRoot();
   const commandPaths = [...(verifiedNextctlBin ? [path.dirname(verifiedNextctlBin)] : []), managedNextctlRoot(), ...searchDirs()];
@@ -1035,6 +1057,12 @@ function childEnv(extra = {}) {
     NBC_PROFILE_ROOT: path.join(runtimeRoot, "profiles"),
     NBC_SKILL_SERVICE: process.env.NBC_SKILL_SERVICE || entityBackendURL(process.env),
     CLAWBROWSER_API_BASE_URL: runtimeAPIBaseURL(process.env),
+    // Captcha solving goes through the Nextbrowser captcha-service backend by
+    // default: free strategies (checkbox click, in-browser audio with the
+    // backend's whisper) work with the app's own key, and paid provider
+    // offloads stay available without extra setup.
+    NBC_CAPTCHA_SERVICE: process.env.NBC_CAPTCHA_SERVICE || captchaServiceBaseURL(process.env),
+    NBC_CAPTCHA_SERVICE_TOKEN: process.env.NBC_CAPTCHA_SERVICE_TOKEN || nextbrowserAPIKey(),
     ...(clawbrowserBin ? { CLAWBROWSER_BIN: clawbrowserBin } : {}),
     ...(dasbrowserBin ? { DASBROWSER_BIN: dasbrowserBin } : {}),
     ...(multiloginAutomationToken ? { MULTILOGIN_TOKEN: multiloginAutomationToken } : {}),

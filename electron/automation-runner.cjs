@@ -26,6 +26,26 @@ const RETRYABLE_NAVIGATION_ERRORS = [
   "Inspected target navigated or closed",
 ];
 const RETRYABLE_DATA_ERROR = /(?:did not return exactly|expected\s+(?:at\s+least\s+)?\d+\s+(?:fully\s+)?populated|expected\s+(?:\w+\s+){0,4}complete(?:ly)?\s+(?:\w+\s+){0,3}rows|returned only empty|data (?:is )?not (?:ready|loaded)|incomplete (?:rows|data)|(?:table|list|results?|rows?) (?:was |were )?not found|no (?:rows|data) (?:yet|available))/i;
+// A page shows a captcha wall when a solver widget mounts without a token yet:
+// Google reCAPTCHA keeps `#g-recaptcha-response` empty until the challenge
+// passes, Cloudflare Turnstile keeps `input[name=cf-turnstile-response]` empty
+// (its iframe self-destroys after render, so the hidden input is the reliable
+// signal), and hCaptcha mounts a visible checkbox iframe. The check is
+// read-only, needs no screenshot, and costs one evaluate call.
+const CAPTCHA_DETECT_EXPRESSION = `JSON.stringify({
+  recaptcha: !!(document.querySelector('.g-recaptcha, [data-sitekey]')) && !(document.querySelector('#g-recaptcha-response, textarea#g-recaptcha-response')?.value),
+  recaptchaV3: !!window.grecaptcha && !document.querySelector('.g-recaptcha, [data-sitekey]'),
+  hcaptcha: !!(document.querySelector('.h-captcha, iframe[src*="hcaptcha.com"], iframe[title*="hCaptcha"]')),
+  turnstile: Array.from(document.querySelectorAll('input[name="cf-turnstile-response"]')).some((input) => !input.value) || !!document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"]'),
+})`;
+const CAPTCHA_MAX_SOLVE_MS = 180_000;
+// Captcha walls appear as a result of navigation or interaction, so detection
+// runs after those steps; pure data reads (evaluate, extract) already fail their
+// own meaningfulness checks when a wall blocks the page.
+const CAPTCHA_DETECT_TOOLS = new Set([
+  "open", "click", "input", "press", "select", "scroll", "upload", "dismiss",
+  "multi_action", "form_fill", "site_recipe_run",
+]);
 const UNSAFE_EVALUATION = /(document\s*\.\s*cookie|localStorage|sessionStorage|indexedDB|caches\s*\.|navigator\s*\.\s*(clipboard|sendBeacon)|fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|\.\s*(click|submit|remove)\s*\(|\.\s*(innerHTML|outerHTML|textContent|innerText|value)\s*=|eval\s*\(|new\s+Function|location\s*=|window\s*\.\s*open)/i;
 const SAME_PAGE_READONLY_FETCH = /fetch\s*\(\s*location\.href\s*(?:,\s*\{\s*cache\s*:\s*['"]no-store['"]\s*\})?\s*\)/gi;
 
@@ -348,6 +368,73 @@ function isRetryableNavigationError(error) {
   return RETRYABLE_NAVIGATION_ERRORS.some((code) => message.includes(code));
 }
 
+// True when the page DOM shows a captcha widget. `evaluate` returns the
+// expression's JSON string; anything unreadable counts as "no captcha" so the
+// workflow never fails because of the check itself.
+async function detectPageCaptcha(client, profile, options = {}) {
+  try {
+    const output = parseToolResult(await client.callTool("evaluate", {
+      ...(profile ? { profile } : {}),
+      expression: CAPTCHA_DETECT_EXPRESSION,
+    }));
+    const data = plainObject(output) && typeof output.result === "string" ? JSON.parse(output.result) : null;
+    return !!(data && (data.recaptcha || data.recaptchaV3 || data.hcaptcha || data.turnstile));
+  } catch {
+    return options.default || false;
+  }
+}
+
+// Solve the captcha on the active tab through `nbc captcha auto`: it clicks a
+// reCAPTCHA checkbox first, then falls back to audio in-browser, then to a
+// provider. Running it as a short-lived CLI child keeps the full strategy
+// chain; the JSON reply reports whether the solve verified.
+async function solvePageCaptcha(deps, profile, options = {}) {
+  const args = ["captcha", "auto", "--format", "json", ...(profile ? ["--profile", profile] : [])];
+  const runCaptcha = deps.runCaptcha || ((spawnArgs) => new Promise((resolve) => {
+    const child = spawn(deps.binary, spawnArgs, { env: deps.env, windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout = (stdout + chunk.toString()).slice(0, MAX_OUTPUT_BYTES); });
+    child.stderr.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(0, 4096); });
+    const timer = setTimeout(() => { child.kill("SIGTERM"); }, CAPTCHA_MAX_SOLVE_MS + 30_000);
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    });
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      resolve({ code: -1, stdout, stderr: String(error) });
+    });
+  }));
+  const attempt = async () => {
+    try {
+      const result = await runCaptcha(args);
+      if (result.code !== 0) return new Error(result.stderr.trim() || `captcha auto exited with code ${result.code}.`);
+      const payload = JSON.parse(result.stdout);
+      const captcha = payload?.data?.captcha || payload?.captcha;
+      if (captcha?.status === "verified" || captcha?.status === "solved") return true;
+      return new Error(`captcha auto reported status ${captcha?.status || "unknown"}.`);
+    } catch (error) {
+      return error instanceof Error ? error : new Error(String(error));
+    }
+  };
+  // Two passes: widgets that lose a race with page scripts (a re-issued
+  // challenge, a stale token) often pass on the second, and the wall keeps the
+  // page blocked either way, so the retry is bounded and safe.
+  const first = await attempt();
+  if (first === true) return true;
+  const secondError = await (async () => {
+    await (deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(1500);
+    const second = await attempt();
+    if (second === true) return null;
+    options.onError?.(first);
+    return second === first ? first : second;
+  })();
+  if (!secondError) return true;
+  options.onError?.(secondError);
+  return false;
+}
+
 async function callBrowserTool(client, call, options = {}) {
   const attempts = call.name === "open" ? 3 : 1;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -522,6 +609,8 @@ async function executeAutomationRecipe(input, deps) {
   activeExecutions.set(executionId, state);
   const results = [];
   const localResults = [];
+  // Step indices already re-run once after an automatically solved captcha.
+  const captchaRetriedSteps = new Set();
   const progress = (payload) => deps.onProgress?.({ executionId, total: actions.length, ...payload });
   try {
     progress({ phase: "preparing", stepIndex: 0, detail: "Connecting to the selected browser runtime…" });
@@ -559,6 +648,28 @@ async function executeAutomationRecipe(input, deps) {
             onDataWait: (attempt) => progress({ phase: "running", stepIndex: index, tool: action.tool, detail: `Waiting for complete page data (${attempt}/20)…` }),
           });
           callOutputs.push(output);
+        }
+        // A site can raise a captcha wall between steps. Detect it cheaply and
+        // solve it automatically through the runtime's captcha tool so the task
+        // continues instead of stopping for a human. Each step retries at most
+        // once after a solved captcha, so a widget that stays in the DOM after
+        // a verified solve cannot loop the workflow.
+        if (CAPTCHA_DETECT_TOOLS.has(TOOL_ALIASES.get(action.tool) || action.tool)
+            && !state.cancelled && !captchaRetriedSteps.has(index)
+            && await detectPageCaptcha(client, profile)) {
+          progress({ phase: "running", stepIndex: index, tool: action.tool, detail: "A captcha challenge appeared. Solving it automatically…" });
+          const solved = await solvePageCaptcha(deps, profile, {
+            onError: (error) => progress({ phase: "running", stepIndex: index, tool: action.tool, detail: `Captcha solving did not verify: ${error instanceof Error ? error.message : String(error)}` }),
+          });
+          if (solved && !state.cancelled) {
+            captchaRetriedSteps.add(index);
+            progress({ phase: "running", stepIndex: index, tool: action.tool, detail: "Captcha solved. Re-running this step…" });
+            index -= 1;
+            continue;
+          }
+          // An unsolved captcha is not an error here: the step's own data checks
+          // decide whether the page still worked, and the agent tells the user
+          // which page needs attention when it did not.
         }
         if (!hasMeaningfulActionData(action.tool, output) && !state.cancelled) {
           const retryCall = toolCalls(action).at(-1);
