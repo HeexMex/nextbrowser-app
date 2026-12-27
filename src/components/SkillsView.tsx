@@ -613,20 +613,20 @@ function CustomScriptSheet({
     <div className="modal-overlay">
       <div className="modal-card script-editor">
         <h3>{script ? translate("Edit script") : translate("New script")}</h3>
-        <input value={title} onChange={(e) => { setTitle(e.target.value); setValidationError(""); }} placeholder={translate("Title")} aria-label={translate("Script title")} aria-invalid={!!validationError && !title.trim()} />
-        <input
+        <label>{translate("Title")}<input value={title} onChange={(e) => { setTitle(e.target.value); setValidationError(""); }} placeholder={translate("Title")} aria-label={translate("Script title")} aria-invalid={!!validationError && !title.trim()} /></label>
+        <label>{translate("Domain (optional)")}<input
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
           placeholder={translate("Domain (optional)")}
-        />
-        <textarea
+        /></label>
+        <label>{translate("Script instructions")}<textarea
           value={instructions}
           onChange={(e) => { setInstructions(e.target.value); setValidationError(""); }}
           placeholder={translate("Instructions for the agent…")}
           rows={8}
           aria-label={translate("Script instructions")}
           aria-invalid={!!validationError && !instructions.trim()}
-        />
+        /></label>
         {validationError && <p className="error-text" role="alert">{validationError}</p>}
         <div className="row" style={{ gap: 8, marginTop: 8 }}>
           <button className="secondary" onClick={onClose}>{translate("Cancel")}</button>

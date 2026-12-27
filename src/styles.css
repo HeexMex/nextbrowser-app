@@ -2617,6 +2617,9 @@ body.is-resizing-sidebar {
 .skill-run-modal { width: min(520px, calc(100vw - 48px)); }
 .skill-run-modal .field-label { display: block; margin: 10px 0 5px; color: var(--muted); font-size: 12px; }
 .skill-run-modal textarea { width: 100%; resize: vertical; }
+.script-editor label { display: grid; gap: 5px; margin-top: 10px; color: var(--text); font-size: 12px; }
+.script-editor label :is(input, textarea) { width: 100%; box-sizing: border-box; }
+.script-editor label :is(input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .workflow-save-modal .field-label { display: block; margin: 10px 0 5px; color: var(--muted); font-size: 12px; }
 .workflow-save-modal textarea { width: 100%; resize: vertical; }
 .workflow-author-status { display: flex; align-items: center; gap: 7px; min-height: 20px; margin: 8px 0 2px; }
@@ -4005,9 +4008,8 @@ code { background: var(--surface-4); padding: 1px 5px; border-radius: 4px; }
   gap: 1px;
 }
 .settings-device-data-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .settings-link {
   width: 100%;
@@ -4162,7 +4164,7 @@ code { background: var(--surface-4); padding: 1px 5px; border-radius: 4px; }
 .settings-modal-header strong { font-size: 14px; font-weight: 650; }
 .settings-layout { display: flex; flex: 1; min-height: 0; }
 .settings-rail {
-  width: 200px;
+  width: 216px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -4222,7 +4224,7 @@ code { background: var(--surface-4); padding: 1px 5px; border-radius: 4px; }
 .settings-group-note { line-height: 1.35; }
 .settings-panel > .settings-device-data .settings-device-data-note { margin-bottom: 0; }
 .settings-updates-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.settings-runtime-explanation { line-height: 1.4; overflow-wrap: anywhere; }
+.settings-runtime-copy .settings-runtime-explanation { line-height: 1.4; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .settings-update-outcome { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); line-height: 1.5; }
 .settings-operation > .row { flex-wrap: wrap; }
 .settings-updates-toolbar > .row { flex-wrap: wrap; gap: 8px; }

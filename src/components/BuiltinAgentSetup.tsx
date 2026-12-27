@@ -208,11 +208,11 @@ export function BuiltinAgentSetup({ onReady, initialProvider, activateOnSave = t
               {item.free && <span className="experimental-pill">{translate("Free")}</span>}
               {status?.keys[item.id] && <Icon name="checkmark.circle.fill" size={14} className="ok" />}
             </span>
-            <span className="muted small">{item.limits}</span>
+            <span className="muted small">{translate(item.limits)}</span>
           </button>
         ))}
       </div>
-      <p className="muted small builtin-agent-data-use">{translate("Your tasks and the page text the agent reads are sent to")} {provider === "custom" ? translate("the provider you enter") : preset.name}. {preset.dataUse}
+      <p className="muted small builtin-agent-data-use">{translate("Your tasks and the page text the agent reads are sent to")} {provider === "custom" ? translate("the provider you enter") : preset.name}. {translate(preset.dataUse)}
       </p>
 
       {provider === "custom" && (
@@ -309,7 +309,7 @@ export function BuiltinAgentSetup({ onReady, initialProvider, activateOnSave = t
 
       {test && (
         <div className={(test.ok && test.tools === "ok" ? "ok" : test.ok ? "warn" : "error") + " small builtin-agent-test"} role="status">
-          <span>{translate("Key:")} {TEST_LABELS[test.key]} {translate("· Tool calling:")} {TEST_LABELS[test.tools]}</span>
+          <span>{translate("Key:")} {translate(TEST_LABELS[test.key])} {translate("· Tool calling:")} {translate(TEST_LABELS[test.tools])}</span>
           <span>{test.message}</span>
         </div>
       )}

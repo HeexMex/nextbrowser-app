@@ -31,6 +31,7 @@
 .live-sessions-header .live-session-search { max-width: 320px; }
 .live-sessions-header .live-session-tools > .shared-icon-button { margin-inline-start: auto; }
 .live-sessions-header .live-session-search, .live-session-picker .live-session-search { background: var(--panel); }
+.live-sessions-header .live-session-search input::placeholder, .live-session-picker .live-session-search input::placeholder { color: var(--muted); opacity: 1; }
 .live-session-picker .live-session-row:hover { background: var(--accent-soft); }
 .live-session-picker .live-session-row small { color: var(--muted); }
 .live-sessions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 14px; }
@@ -63,6 +64,9 @@
 .personal-proxy-popover .personal-proxy-copy small, .personal-proxy-popover .personal-proxy-empty { color: var(--glass-inverse-muted); }
 .personal-proxy-popover .plain-icon-btn { color: inherit; }
 .personal-proxy-popover .personal-proxy-row { padding: 8px; }
+.personal-proxy-sign-in { width: 100%; margin-bottom: 8px; padding: 8px; border: 1px solid var(--glass-inverse-muted); border-radius: 8px; background: var(--glass-inverse-control); color: var(--glass-inverse-text); font: inherit; cursor: pointer; }
+.personal-proxy-sign-in:hover { background: var(--glass-inverse-control-hover); }
+.personal-proxy-sign-in:focus-visible { outline: 2px solid var(--glass-inverse-text); outline-offset: 2px; }
 .proxy-import-file { color: var(--accent); cursor: pointer; }
 .manual-proxy-modal .proxy-import-file input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; }
 .account-profile-page {

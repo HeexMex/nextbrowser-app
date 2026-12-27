@@ -49,6 +49,14 @@ try {
     assert.ok(values.item <= values.edge + 1, JSON.stringify(values));
     const colors = await language.evaluate(el => { const probe = document.createElement('span'); probe.style.color = 'var(--text)'; el.parentElement.append(probe); const result = { foreground: getComputedStyle(el).color, text: getComputedStyle(probe).color }; probe.remove(); return result; });
     assert.equal(colors.foreground, colors.text, JSON.stringify(colors));
+    await rail.getByRole('tab', { name: 'Конфиденциальность', exact: true }).click();
+    const privacy = rail.getByRole('tab', { name: 'Конфиденциальность', exact: true });
+    const label = privacy.locator('span').first();
+    const labelSize = await label.evaluate(el => ({ height: el.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(el).lineHeight) }));
+    assert.ok(labelSize.height <= labelSize.lineHeight + 1, JSON.stringify(labelSize));
+    const summaries = page.locator('.settings-device-data-copy span:last-child');
+    if (await summaries.count()) assert.ok((await summaries.evaluateAll(items => items.every(el => getComputedStyle(el).whiteSpace === 'normal'))));
+    await rail.getByRole('tab', { name: 'Основные', exact: true }).click();
   }
   await verifySettings('light');
   const selectedTab = name => rail.getByRole('tab', { name, exact: true, selected: true });
@@ -75,6 +83,17 @@ try {
     });
     assert.notEqual(placeholder.opacity, '0');
     assert.equal(placeholder.color, placeholder.expected, `${theme} proxy placeholder uses --glass-inverse-muted`);
+    // The preview may be authenticated, so exercise the signed-out style in the real popover.
+    const signInColors = await page.locator('.personal-proxy-popover').evaluate(popover => {
+      const el = document.createElement('button');
+      el.className = 'personal-proxy-sign-in';
+      popover.append(el);
+      const style = getComputedStyle(el);
+      const result = { color: style.color, background: style.backgroundColor };
+      el.remove();
+      return result;
+    });
+    assert.notEqual(signInColors.color, signInColors.background, `${theme} sign-in button must remain readable`);
     await page.getByRole('button', { name: 'Импортировать прокси' }).click();
     const modal = page.locator('.manual-proxy-modal');
     await modal.waitFor();
@@ -92,6 +111,18 @@ try {
   assert.equal(await description.evaluate(el => getComputedStyle(el).flexShrink), '0');
   const cards = await page.locator('.catalog-card').evaluateAll(items => items.map(card => ({ card: card.getBoundingClientRect().bottom, actions: card.querySelector('.catalog-card-actions').getBoundingClientRect().bottom })));
   assert.ok(cards.every(({ card, actions }) => actions <= card + 1), JSON.stringify(cards));
+  await page.getByRole('button', { name: 'Открыть расширения', exact: true }).click();
+  await page.locator('[data-learn="nav-skills"]').click();
+  await page.getByText('Скрипты', { exact: true }).and(page.locator(':visible')).first().click();
+  await page.getByRole('button', { name: 'Новый скрипт' }).click();
+  const editor = page.locator('.script-editor');
+  await editor.getByLabel('Название скрипта').fill('Test');
+  await editor.getByLabel('Домен (необязательно)').fill('example.com');
+  await editor.getByLabel('Инструкции скрипта').fill('Test instructions');
+  assert.equal(await editor.locator('label').count(), 3);
+  await editor.getByLabel('Название скрипта').focus();
+  assert.equal(await editor.getByLabel('Название скрипта').evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+  await editor.getByRole('button', { name: 'Отмена' }).click();
   console.log('PASS: settings rail, field select, keyboard navigation, proxy input and bulk modal in both themes; catalog description in isolated Electron preview');
 } finally {
   try { await app?.close(); }

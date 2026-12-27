@@ -310,10 +310,10 @@ export function OnboardingView() {
               <div className="onboarding-step-content">
                 <div className="onboarding-flow" aria-label={translate("How a Nextbrowser task works")}>
                   {[
-                    { icon: "person.crop.circle", title: translate("You"), text: "Set the goal" },
-                    { icon: "cpu.fill", title: translate("Agent"), text: "Does the work" },
-                    { icon: "person.2.fill", title: translate("Profile"), text: "Provides browser context" },
-                    { icon: "waveform", title: translate("Processes"), text: "Shows the real page" },
+                    { icon: "person.crop.circle", title: translate("You"), text: translate("Set the goal") },
+                    { icon: "cpu.fill", title: translate("Agent"), text: translate("Does the work") },
+                    { icon: "person.2.fill", title: translate("Profile"), text: translate("Provides browser context") },
+                    { icon: "waveform", title: translate("Processes"), text: translate("Shows the real page") },
                   ].map((item, index) => (
                     <div className="onboarding-flow-stage" key={item.title}>
                       <div className="onboarding-flow-card">
@@ -503,17 +503,17 @@ export function OnboardingView() {
                     {
                       icon: "play.circle",
                       title: translate("Follow the run"),
-                      text: "See each click, page change, and result.",
+                      text: translate("See each click, page change, and result."),
                     },
                     {
                       icon: "square.stack.3d.up.fill",
                       title: translate("Switch tabs"),
-                      text: "Move between the session’s open tabs.",
+                      text: translate("Move between the session’s open tabs."),
                     },
                     {
                       icon: "square.and.pencil",
                       title: translate("Take control"),
-                      text: "Click or type when the agent needs help.",
+                      text: translate("Click or type when the agent needs help."),
                     },
                   ].map((item) => (
                     <div className="onboarding-live-card" key={item.title}>

@@ -18,7 +18,7 @@ const viewport = { width: 1280, height: 800 };
 
 // A server left on this port would answer instead of this checkout.
 if (await fetch(url).then(() => true, () => false)) throw new Error(`Port ${port} is busy; stop whatever is using it and run again.`);
-const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { windowsHide: true, stdio: "ignore" });
+const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(port), "--strictPort", ...(process.env.GUIDE_VITE_CONFIG ? ["--config", process.env.GUIDE_VITE_CONFIG] : [])], { windowsHide: true, stdio: "ignore" });
 let browser;
 try {
   for (let attempt = 0; ; attempt++) {
@@ -31,9 +31,12 @@ try {
     headless: true,
   });
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1.5 });
+  page.on("pageerror", (error) => console.error("Renderer error:", error.message));
+  page.on("console", (message) => { if (message.type() === "error") console.error("Renderer console:", message.text()); });
   await page.route("**/*", (route) => route.request().url().startsWith(url) || route.request().url().startsWith("data:") ? route.continue() : route.abort());
   await page.addInitScript((theme) => {
     localStorage.setItem("nextbrowser.theme", theme);
+    localStorage.setItem("nextbrowser.interfaceLanguage", "en");
     window.nextbrowser = {
       customWindowControls: true,
       on() { return () => {}; },
@@ -63,7 +66,7 @@ try {
     };
   }, theme);
   await page.goto(`${url}/?preview=main`);
-  await page.getByRole("button", { name: "Open nextbrowser.com" }).waitFor();
+  await page.getByRole("button", { name: "Open nextbrowser.com" }).waitFor({ timeout: 10000 }).catch(async error => { console.error("Visible page:", (await page.locator("body").innerText()).slice(0, 1000)); throw error; });
   // The build label says "dev" in previews; it is not part of what users see.
   await page.addStyleTag({ content: ".chat-home-version { visibility: hidden; } *, *::before, *::after { caret-color: transparent !important; }" });
   const store = (patch) => page.evaluate(async (patch) => {
@@ -160,7 +163,11 @@ try {
 
 
   await store("chat");
-  await page.locator('[data-learn="composer"]:visible').fill("Open example.com, collect the five newest titles and save them as a table.");
+  await settle();
+  const draft = "Open example.com, collect the five newest titles and save them as a table.";
+  await page.locator('[data-learn="composer"]:visible').fill(draft);
+  await settle();
+  if (await page.locator('[data-learn="composer"]:visible').inputValue() !== draft) throw new Error("Chat draft did not persist for the screenshot.");
   await save("chat-draft");
   await page.locator('[data-learn="agent-picker"]:visible').click();
   await save("agent-picker", ".agent-model-picker");

@@ -11,8 +11,18 @@ vi.mock("../store", () => ({ useStore: (selector: (value: typeof state) => unkno
 vi.mock("../electronBridge", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
 
 import { BuiltinAgentSetup } from "./BuiltinAgentSetup";
+import { applyLanguage } from "../shared/lib/i18n";
 
 describe("BuiltinAgentSetup", () => {
+  it("localizes provider limits and privacy information in Russian", async () => {
+    await applyLanguage("ru");
+    try {
+      const html = renderToStaticMarkup(<BuiltinAgentSetup />);
+      expect(html).toContain("Бесплатные модели доступны через аккаунт Nextbrowser");
+      expect(html).toContain("Поставщики бесплатных моделей могут сохранять запросы");
+      expect(html).not.toContain("Free models are available through your Nextbrowser account");
+    } finally { await applyLanguage("en"); }
+  });
   it("offers the managed OpenRouter provider first and leaves personal credentials optional", () => {
     const html = renderToStaticMarkup(<BuiltinAgentSetup />);
     for (const name of ["NVIDIA", "OpenRouter", "DeepSeek", "Anthropic", "Google Gemini", "Custom"]) expect(html).toContain(`<strong>${name}</strong>`);

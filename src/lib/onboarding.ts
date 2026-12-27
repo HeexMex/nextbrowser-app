@@ -65,8 +65,8 @@ export function onboardingProfileSummary(
   savedCount: number,
   runningCount: number,
 ): string {
-  if (savedCount === 0) return "No saved profiles";
-  return `${savedCount} saved · ${runningCount} running`;
+  if (savedCount === 0) return translate("No saved profiles");
+  return translate("%1 saved · %2 running", savedCount, runningCount);
 }
 
 const TOOLSET_LABELS: Record<BrowserToolset, string> = {
@@ -95,7 +95,7 @@ export function onboardingProfileChoices(
     return {
       name,
       label: profiles.find((profile) => profile.name === name)?.display_name || name,
-      detail: `${toolset} · ${state === "running" ? "Running" : state === "starting" ? "Starting…" : "Stopped"}`,
+      detail: `${toolset} · ${translate(state === "running" ? "Running" : state === "starting" ? "Starting…" : "Stopped")}`,
       state,
     };
   });

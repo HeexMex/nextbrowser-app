@@ -38,4 +38,11 @@ describe("interface language", () => {
     expect(translate("Failed checks: %1.", "$& %1 Settings")).toContain("$& %1 Settings");
     expect(translate("An unknown message")).toBe("An unknown message");
   });
+
+  it("translates the onboarding flow and profile counts into Russian", async () => {
+    await applyLanguage("ru");
+    expect(translate("Set the goal")).toBe("Ставите задачу");
+    expect(translate("No saved profiles")).toBe("Нет сохранённых профилей");
+    expect(translate("%1 saved · %2 running", 3, 1)).toBe("Сохранено: 3 · запущено: 1");
+  });
 });
