@@ -1302,6 +1302,15 @@ async function executeNextctl(commandArgs, options = {}) {
   return executeNextctlRaw(commandArgs, options);
 }
 
+const { FREE_CAPTCHA_ENV, lifecycleCommand, createCaptchaSupervisor } = require("./captcha-free.cjs");
+const captchaSupervisor = createCaptchaSupervisor({
+  onStatus: (status) => console.info(`[captcha] ${status}`),
+  run: async (args, env, signal) => {
+    const bin = await resolveOrInstallNextctl();
+    return run(bin, ["--verify-on-start-only", ...args], { ...env, ...FREE_CAPTCHA_ENV }, { timeoutMs: 30000, signal });
+  },
+});
+
 async function executeNextctlRaw(commandArgs, options = {}) {
   const bin = await resolveOrInstallNextctl();
   if (!bin) throw new Error("nextctl not found. Install Clawbrowser CLI or set NEXTCTL_BIN.");
@@ -1342,6 +1351,17 @@ async function executeNextctlRaw(commandArgs, options = {}) {
       const extraEnv = { ...options.extraEnv, NBC_DESKTOP_PROXY_METER: meter?.token ?? "" };
       const result = await run(bin, ["--verify-on-start-only", ...adaptedArgs], extraEnv, launchOptions);
       if (result.code !== 0) meter?.close();
+      const lifecycle = lifecycleCommand(adaptedArgs);
+      if (browserRuntime === "clawbrowser" && lifecycle && result.code === 0) {
+        let successful = false;
+        try { successful = JSON.parse(result.stdout).ok === true; } catch { /* Do not monitor an unconfirmed start. */ }
+        if (successful) {
+          const index = adaptedArgs.indexOf("--profile");
+          const profile = index >= 0 ? adaptedArgs[index + 1] : undefined;
+          if (lifecycle === "start") captchaSupervisor.start(profile, options.extraEnv);
+          else captchaSupervisor.stop(profile);
+        }
+      }
       return result;
     } catch (error) {
       meter?.close();
@@ -4786,6 +4806,7 @@ app.on("before-quit", (event) => {
   agentControlServer = null;
 });
 app.on("will-quit", () => {
+  captchaSupervisor.close();
   // A scheduler handoff or reset relaunches this executable immediately.
   // Leave a downloaded update pending instead of replacing files under it.
   if (gotLock && !scheduleWorker && process.platform === "win32" && !quittingForUpdate &&
