@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { PassThrough, Writable } = require("node:stream");
+const vm = require("node:vm");
 const test = require("node:test");
 require("./automation-qa-matrix.node.cjs");
 const { cancelAutomationRecipe, executeAutomationRecipe, expandTemplates, resolveSemanticAction, toolCalls, validateRecipe } = require("./automation-runner.cjs");
@@ -162,7 +163,148 @@ test("unwraps the MCP evaluate envelope during semantic click replay", async () 
   }, { binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {} });
 
   assert.equal(result.status, "completed");
-  assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.name), ["evaluate", "state", "open"]);
+  // The last evaluate is the automatic captcha-detection check after the step.
+  assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.name), ["evaluate", "state", "open", "evaluate"]);
+});
+
+test("solves a captcha that appears after a navigation step and re-runs the step", async () => {
+  let opens = 0;
+  let solved = false;
+  const server = fakeMCP((message) => {
+    if (message.method === "initialize") return { protocolVersion: "2025-03-26", capabilities: {} };
+    if (message.params.name === "open") {
+      opens += 1;
+      return { content: [{ type: "text", text: JSON.stringify({ ok: true }) }] };
+    }
+    if (message.params.name === "extract") {
+      return { content: [{ type: "text", text: JSON.stringify({ rows: [{ title: "Signed in" }] }) }] };
+    }
+    if (message.params.name === "evaluate") {
+      // Detection reads run after each navigation; the captcha is there first,
+      // then gone after the solve.
+      return { content: [{ type: "text", text: JSON.stringify({ result: JSON.stringify({ recaptcha: !solved, hcaptcha: false, turnstile: false }) }) }] };
+    }
+    return { content: [{ type: "text", text: JSON.stringify({ ok: true }) }] };
+  });
+  const captchaRuns = [];
+  const progress = [];
+  const result = await executeAutomationRecipe({
+    executionId: "captcha-auto-solve",
+    profile: "Work",
+    recipe: { version: 1, actions: [
+      { tool: "open", arguments: { url: "https://example.com/login" } },
+      { tool: "extract", arguments: { container: ".card", fields: { title: { selector: "h2" } } } },
+    ] },
+  }, {
+    binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {},
+    onProgress: (update) => progress.push(update),
+    runCaptcha: async (args) => {
+      captchaRuns.push(args);
+      solved = true;
+      return { code: 0, stdout: JSON.stringify({ data: { captcha: { status: "verified", used_strategy: "click_checkbox" } } }), stderr: "" };
+    },
+  });
+
+  assert.equal(result.status, "completed");
+  // The navigation ran twice: once before the wall, once after the solve.
+  assert.equal(opens, 2);
+  assert.ok(solved);
+  assert.equal(captchaRuns.length, 1);
+  // The free checkbox strategy targets the same profile and disables providers.
+  assert.deepEqual(captchaRuns[0], require("./captcha-free.cjs").freeCaptchaArgs("Work"));
+  assert.ok(progress.some((update) => /Solving it automatically/.test(update.detail)));
+  assert.ok(progress.some((update) => /Captcha solved/.test(update.detail)));
+});
+
+test("fails when a captcha solve does not verify, without continuing the workflow", async () => {
+  let solveCalls = 0;
+  const server = fakeMCP((message) => {
+    if (message.method === "initialize") return { protocolVersion: "2025-03-26", capabilities: {} };
+    if (message.params.name === "evaluate") {
+      // The wall never clears: detection keeps reporting a captcha.
+      return { content: [{ type: "text", text: JSON.stringify({ result: JSON.stringify({ recaptcha: true, hcaptcha: false, turnstile: false }) }) }] };
+    }
+    if (message.params.name === "extract") {
+      return { content: [{ type: "text", text: JSON.stringify({ rows: [{ title: "Signed in" }] }) }] };
+    }
+    return { content: [{ type: "text", text: JSON.stringify({ ok: true }) }] };
+  });
+  const result = await executeAutomationRecipe({
+    executionId: "captcha-unsolved",
+    recipe: { version: 1, actions: [
+      { tool: "open", arguments: { url: "https://example.com" } },
+      { tool: "extract", arguments: { container: ".card", fields: { title: { selector: "h2" } } } },
+    ] },
+  }, {
+    binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {},
+    runCaptcha: async () => {
+      solveCalls += 1;
+      return { code: 1, stdout: "", stderr: "no captcha provider key configured" };
+    },
+  });
+
+  // An unsolved captcha must not be reported as a successful workflow.
+  assert.equal(solveCalls, 2);
+  assert.equal(result.status, "failed");
+  assert.match(result.error, /Captcha could not be verified/);
+  assert.equal(server.calls.filter((call) => call.params?.name === "extract").length, 0);
+});
+
+test("recognizes Google's unusual-traffic page without a captcha widget", async () => {
+  const server = fakeMCP((message) => {
+    if (message.method === "initialize") return { protocolVersion: "2025-03-26", capabilities: {} };
+    if (message.params.name === "evaluate") {
+      const result = vm.runInNewContext(message.params.arguments.expression, {
+        location: { hostname: "www.google.ru", pathname: "/sorry/index" },
+        window: {}, document: { querySelector: () => null, querySelectorAll: () => [] },
+      });
+      return { content: [{ type: "text", text: JSON.stringify({ result }) }] };
+    }
+    return { content: [{ type: "text", text: JSON.stringify({ ok: true }) }] };
+  });
+  let attempts = 0;
+  const result = await executeAutomationRecipe({ executionId: "google-sorry", profile: "Work", recipe: { version: 1, actions: [
+    { tool: "open", arguments: { url: "https://www.google.com/search?q=example" } },
+  ] } }, { binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {},
+    runCaptcha: async () => { attempts += 1; return { code: 1, stdout: "", stderr: "not solved" }; },
+  });
+  assert.equal(attempts, 2);
+  assert.equal(result.status, "failed");
+  assert.match(result.error, /Captcha could not be verified/);
+});
+
+test("fails if a captcha returns after retrying navigation", async () => {
+  const server = fakeMCP((message) => {
+    if (message.method === "initialize") return { protocolVersion: "2025-03-26", capabilities: {} };
+    if (message.params.name === "evaluate") return { content: [{ type: "text", text: JSON.stringify({ result: JSON.stringify({ recaptcha: true }) }) }] };
+    return { content: [{ type: "text", text: JSON.stringify({ ok: true }) }] };
+  });
+  let attempts = 0;
+  const result = await executeAutomationRecipe({ executionId: "captcha-reappears", profile: "Work", recipe: { version: 1, actions: [
+    { tool: "open", arguments: { url: "https://example.com" } },
+  ] } }, { binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {},
+    runCaptcha: async () => { attempts += 1; return { code: 0, stdout: JSON.stringify({ data: { captcha: { status: "verified" } } }), stderr: "" }; },
+  });
+  assert.equal(attempts, 1);
+  assert.equal(result.status, "failed");
+  assert.match(result.error, /Captcha appeared again/);
+});
+
+test("does not repeat a click after solving a captcha", async () => {
+  let clicks = 0;
+  const server = fakeMCP((message) => {
+    if (message.method === "initialize") return { protocolVersion: "2025-03-26", capabilities: {} };
+    if (message.params.name === "click") clicks += 1;
+    if (message.params.name === "evaluate") return { content: [{ type: "text", text: JSON.stringify({ result: JSON.stringify({ recaptcha: true }) }) }] };
+    return { content: [{ type: "text", text: JSON.stringify({ ok: true }) }] };
+  });
+  const result = await executeAutomationRecipe({ executionId: "captcha-click", profile: "Work", recipe: { version: 1, actions: [
+    { tool: "click", arguments: { element_id: 1 } },
+  ] } }, { binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {},
+    runCaptcha: async () => ({ code: 0, stdout: JSON.stringify({ data: { captcha: { status: "verified" } } }), stderr: "" }),
+  });
+  assert.equal(result.status, "completed");
+  assert.equal(clicks, 1);
 });
 
 test("executes every recipe step through one persistent MCP process", async () => {
@@ -186,9 +328,10 @@ test("executes every recipe step through one persistent MCP process", async () =
   assert.equal(result.results.length, 2);
   assert.deepEqual(server.spawnArgs, { binary: "/tmp/nbc", args: ["--profile", "Work", "--runtime", "camoufox", "mcp"] });
   assert.equal(server.calls.filter((call) => call.method === "initialize").length, 1);
-  assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.name), ["open", "wait"]);
+  // The captcha-detection evaluate runs after the navigation step only.
+  assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.name), ["open", "evaluate", "wait"]);
   assert.equal(server.calls.find((call) => call.params?.name === "open").params.arguments.url, "https://example.com/quotes");
-  assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.arguments.profile), ["Work", "Work"]);
+  assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.arguments.profile), ["Work", "Work", "Work"]);
   assert.equal(progress.at(-1).phase, "completed");
 });
 
@@ -351,6 +494,7 @@ test("runs artifact steps locally with access to earlier results", async () => {
     onLocalAction: async (action, context) => { local.push({ action, context }); return { saved: true, artifact: { name: "books.csv" } }; },
   });
   assert.equal(result.status, "completed");
+  // extract is a pure data read, so no captcha-detection evaluate follows it.
   assert.deepEqual(server.calls.filter((call) => call.method === "tools/call").map((call) => call.params.name), ["extract"]);
   assert.equal(local[0].context.results[0].output.rows[0].title, "Book");
   assert.equal(result.results[1].output.artifact.name, "books.csv");
@@ -424,6 +568,7 @@ test("does not treat rank-only evaluate rows as extracted data", async () => {
   }, { binary: "nbc", env: {}, spawnImpl: server.spawnImpl, sleep: async () => {} });
   assert.equal(result.status, "failed");
   assert.match(result.error, /returned only empty values/);
+  // 20 data retries; evaluate is a data read, so no trailing captcha check.
   assert.equal(server.calls.filter((call) => call.method === "tools/call").length, 21);
 });
 
